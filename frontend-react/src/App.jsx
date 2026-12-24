@@ -759,9 +759,11 @@ function ProfilePage({ user, loading, message, onUpdate, onLogout, busy }) {
 function AboutPage() {
   return (
     <main className="page-main content-page about-page">
-      <p className="eyebrow">OUR STORY</p>
-      <h1 className="page-title">ABOUT MAVORYI</h1>
-      <p className="page-lead">MAVORYI is a Ghanaian lifestyle brand. Creators of THE ROAMER, THE VOYAGER, THE NOMAD, THE HAULER, THE INFERNO HELMET and THE NIMBUS. Original packs, duffels, helmets and umbrellas designed in Accra. Also home to Casa di Mavoryi.</p>
+      <header className="about-story-panel">
+        <p className="eyebrow">OUR STORY</p>
+        <h1 className="page-title">ABOUT MAVORYI</h1>
+        <p className="page-lead">MAVORYI is a Ghanaian lifestyle brand. Creators of THE ROAMER, THE VOYAGER, THE NOMAD, THE HAULER, THE INFERNO HELMET and THE NIMBUS. Original packs, duffels, helmets and umbrellas designed in Accra. Also home to Casa di Mavoryi.</p>
+      </header>
       <div className="info-grid">
         <section className="info-panel"><h2>Our mission</h2><p>To provide affordable, durable, and stylish essentials—bags, umbrellas, and helmets—that protect Ghanaians in their daily hustle.</p></section>
         <section className="info-panel"><h2>Our vision</h2><p>To be Ghana’s most trusted everyday-carry brand, where everyone can carry safely, stay dry, and move in style.</p></section>
