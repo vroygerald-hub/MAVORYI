@@ -64,13 +64,21 @@ const readRoute = () => {
 const getVariants = (product) => {
   if (product.id === 'nimbus') {
     const defaultVariants = defaultProducts.find((item) => item.id === 'nimbus')?.variants || [];
-    return Array.isArray(product.variants) && product.variants.length
-      ? product.variants
-      : defaultVariants.map((variant) => (
-          variant.color === product.color && product.image !== undefined
-            ? { ...variant, image: product.image }
-            : variant
-        ));
+    if (Array.isArray(product.variants)) {
+      return product.variants.length
+        ? product.variants
+        : [{ name: product.name, color: product.color || 'Standard', image: product.image }];
+    }
+
+    return defaultVariants.map((variant) => (
+      variant.color === product.color && product.image !== undefined
+        ? { ...variant, image: product.image }
+        : variant
+    ));
+  }
+
+  if (Array.isArray(product.variants) && product.variants.length) {
+    return product.variants;
   }
 
   if (!product.variants?.length) {
@@ -84,7 +92,8 @@ const getVariants = (product) => {
 
 const getProductSlides = (product) => {
   if (!product) return [];
-  if (product.id === 'nimbus') {
+  const hasVariants = product.id === 'nimbus' || (Array.isArray(product.variants) && product.variants.length > 0);
+  if (hasVariants) {
     return getVariants(product).map((variant) => ({
       src: normalizeImage(variant.image),
       alt: `${variant.name}, ${variant.color}`,
@@ -310,6 +319,13 @@ function ProductDetail({ product, onAddToCart }) {
   const variant = variants.find((item) => item.color === color) || variants[0];
   const image = normalizeImage(variant.image);
   const productSlides = getProductSlides(product);
+  const selectedSlideIndex = variants.findIndex((entry) => entry.color === variant.color);
+  const detailSlides = product.id === 'nimbus'
+    ? undefined
+    : [
+        ...productSlides.slice(selectedSlideIndex),
+        ...productSlides.slice(0, selectedSlideIndex),
+      ];
   const addItem = () => {
     onAddToCart(product, variant.color);
     setAdded(true);
@@ -320,10 +336,11 @@ function ProductDetail({ product, onAddToCart }) {
     <main className="page-main">
       <section className="product-detail-layout">
         <ProductImageSlider
+          key={`${product.id}-${variant.color}`}
           src={image}
           alt={variant.name}
           className="product-detail-image"
-          slides={product.id === 'nimbus' ? undefined : productSlides}
+          slides={detailSlides}
           showControls={product.id !== 'nimbus'}
         />
         <div className="product-detail-copy">

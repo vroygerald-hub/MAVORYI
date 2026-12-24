@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { adminSupabase as supabase } from './lib/adminSupabase';
+import { defaultProducts } from './data/products';
 import { loadProducts, saveProducts } from './utils/catalogStorage';
 import './AdminPortal.css';
 
@@ -44,6 +45,10 @@ const EMPTY_PRODUCT_DRAFT = {
   description: '',
   price: '',
 };
+
+const getDefaultProductVariants = (productId) => (
+  defaultProducts.find((product) => product.id === productId)?.variants || []
+);
 
 const EMPTY_UPCOMING_DRAFT = {
   name: '',
@@ -247,6 +252,7 @@ function AdminPortal() {
   const [priceDrafts, setPriceDrafts] = useState({});
   const [productDraft, setProductDraft] = useState({ ...EMPTY_PRODUCT_DRAFT });
   const [productEditDraft, setProductEditDraft] = useState({ ...EMPTY_PRODUCT_DRAFT });
+  const [productVariantDrafts, setProductVariantDrafts] = useState([]);
   const [editingProductId, setEditingProductId] = useState('');
   const [upcomingDraft, setUpcomingDraft] = useState({ ...EMPTY_UPCOMING_DRAFT });
   const [editingUpcomingId, setEditingUpcomingId] = useState('');
@@ -619,6 +625,9 @@ function AdminPortal() {
 
   const editProduct = (product) => {
     setEditingProductId(product.id);
+    const savedVariants = Array.isArray(product.variants)
+      ? product.variants
+      : getDefaultProductVariants(product.id);
     setProductEditDraft({
       name: product.name || '',
       category: product.category || '',
@@ -628,6 +637,10 @@ function AdminPortal() {
       description: product.description || '',
       price: product.price == null ? '' : String(product.price),
     });
+    setProductVariantDrafts(savedVariants.map((variant) => ({
+      color: String(variant.color || ''),
+      image: String(variant.image || ''),
+    })));
   };
 
   const saveProductDetails = async (event, product) => {
@@ -637,6 +650,21 @@ function AdminPortal() {
     const description = productEditDraft.description.trim();
     if (name.length < 2 || name.length > 120 || !category || description.length > 1000) {
       setNotice('Enter a product name, category, and description no longer than 1,000 characters.');
+      return;
+    }
+
+    const variants = productVariantDrafts.map((variant) => ({
+      name,
+      color: variant.color.trim(),
+      image: variant.image.trim(),
+    }));
+    if (variants.some((variant) => !variant.color || !variant.image)) {
+      setNotice('Each product variant needs a color name and an image URL or filename.');
+      return;
+    }
+    const variantColors = variants.map((variant) => variant.color.toLowerCase());
+    if (new Set(variantColors).size !== variantColors.length) {
+      setNotice('Each product variant must have a unique color name.');
       return;
     }
 
@@ -652,10 +680,11 @@ function AdminPortal() {
           color: productEditDraft.color.trim() || null,
           material: productEditDraft.material.trim() || null,
           description: description || null,
+          variants,
           updated_at: new Date().toISOString(),
         })
         .eq('id', product.id)
-        .select('id, name, category, image, color, material, description, price, position')
+        .select('id, name, category, image, color, material, description, price, position, variants')
         .single();
       if (error) throw error;
 
@@ -664,6 +693,7 @@ function AdminPortal() {
       syncLocalCatalog(updatedCatalog);
       setEditingProductId('');
       setProductEditDraft({ ...EMPTY_PRODUCT_DRAFT });
+      setProductVariantDrafts([]);
       setNotice(`${data.name} details were updated.`);
     } catch (error) {
       console.error('Could not update product details.', error);
@@ -1083,7 +1113,58 @@ function AdminPortal() {
                           <label>Material<input value={productEditDraft.material} onChange={(event) => setProductEditDraft((current) => ({ ...current, material: event.target.value }))} maxLength={120} /></label>
                           <label className="admin-full-width">Product description<textarea value={productEditDraft.description} onChange={(event) => setProductEditDraft((current) => ({ ...current, description: event.target.value }))} maxLength={1000} rows={3} /></label>
                         </div>
-                        {product.id === 'nimbus' && <p className="admin-image-help">For NIMBUS, the image applies to the selected colour. Its other colour images remain unchanged.</p>}
+                        <fieldset className="admin-variant-editor">
+                          <legend>Product variants</legend>
+                          <p className="admin-image-help">Add, edit, or remove color and image options shown in the storefront.</p>
+                          {productVariantDrafts.length ? (
+                            <div className="admin-variant-list">
+                              {productVariantDrafts.map((variant, index) => {
+                                const variantImage = resolveProductImage(variant.image);
+                                return (
+                                  <div className="admin-variant-row" key={`${variant.color}-${index}`}>
+                                    {variantImage
+                                      ? <img src={variantImage} alt={`${variant.color || 'Variant'} preview`} loading="lazy" />
+                                      : <div className="admin-variant-image-placeholder" aria-hidden="true">Preview</div>}
+                                    <label>
+                                      Color name
+                                      <input
+                                        value={variant.color}
+                                        onChange={(event) => setProductVariantDrafts((current) => current.map((item, itemIndex) => (
+                                          itemIndex === index ? { ...item, color: event.target.value } : item
+                                        )))}
+                                        maxLength={80}
+                                        required
+                                      />
+                                    </label>
+                                    <label>
+                                      Image URL or filename
+                                      <input
+                                        value={variant.image}
+                                        onChange={(event) => setProductVariantDrafts((current) => current.map((item, itemIndex) => (
+                                          itemIndex === index ? { ...item, image: event.target.value } : item
+                                        )))}
+                                        maxLength={1000}
+                                        placeholder="umb3.jpeg or https://…"
+                                        required
+                                      />
+                                    </label>
+                                    <button
+                                      className="admin-secondary-button"
+                                      type="button"
+                                      aria-label={`Remove ${variant.color || 'unnamed'} variant`}
+                                      onClick={() => setProductVariantDrafts((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                                    >Remove</button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : <p className="admin-image-help">No variants added yet.</p>}
+                          <button
+                            className="admin-secondary-button admin-add-variant-button"
+                            type="button"
+                            onClick={() => setProductVariantDrafts((current) => [...current, { color: '', image: '' }])}
+                          >+ Add variant</button>
+                        </fieldset>
                         <div className="admin-new-product-actions">
                           <button className="admin-primary-button" type="submit" disabled={isSavingProductDetails}>{isSavingProductDetails ? 'Saving…' : 'Save product details'}</button>
                           <button className="admin-secondary-button" type="button" onClick={() => setEditingProductId('')}>Cancel</button>
