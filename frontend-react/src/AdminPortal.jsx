@@ -151,7 +151,7 @@ function VisitorChart({ days }) {
   );
 };
 
-function OrderCard({ order, onUpdateStatus, saving }) {
+function OrderCard({ order, products = [], onUpdateStatus, saving }) {
   const [status, setStatus] = useState(order.status);
   const paymentMethod = PAYMENT_METHODS[order.payment_method] || order.payment_method;
   const paymentContact = order.payment_contact_method ? `Contact via ${order.payment_contact_method === 'email' ? 'Email' : 'WhatsApp'}; ` : '';
@@ -193,12 +193,24 @@ function OrderCard({ order, onUpdateStatus, saving }) {
         <span className="admin-detail-label">Items</span>
         {Array.isArray(order.items) && order.items.length ? (
           <ul>
-            {order.items.map((item, index) => (
-              <li key={`${item.id || item.name || 'item'}-${index}`}>
-                <span>{item.name || 'Product'}{item.color ? ` / ${item.color}` : ''}</span>
-                <strong>× {item.quantity || 1}</strong>
-              </li>
-            ))}
+            {order.items.map((item, index) => {
+              const product = products.find((entry) => entry.id === (item.product_id || item.id));
+              const variant = Array.isArray(product?.variants)
+                ? product.variants.find((entry) => entry.color === item.color)
+                : null;
+              const image = resolveProductImage(item.image || variant?.image || product?.image);
+              return (
+                <li key={`${item.product_id || item.id || item.name || 'item'}-${index}`}>
+                  <div className="admin-order-item-product">
+                    {image
+                      ? <img src={image} alt="" loading="lazy" />
+                      : <div className="admin-order-item-placeholder" aria-hidden="true">No image</div>}
+                    <span>{item.name || product?.name || 'Product'}{item.color ? ` / ${item.color}` : ''}</span>
+                  </div>
+                  <strong>× {item.quantity || 1}</strong>
+                </li>
+              );
+            })}
           </ul>
         ) : <p>No item details available.</p>}
       </div>
@@ -300,7 +312,7 @@ function AdminPortal() {
     try {
       const { data, error } = await supabase
         .from('products')
-        .select('id, name, category, image, color, material, description, price, position')
+        .select('id, name, category, image, color, material, description, price, position, variants')
         .eq('active', true)
         .order('position', { ascending: true });
       if (error) throw error;
@@ -883,7 +895,7 @@ function AdminPortal() {
             {orders.length ? (
               <div className="admin-order-list">
                 {orders.slice(0, 3).map((order) => (
-                  <OrderCard key={`${order.id}-${order.status}`} order={order} onUpdateStatus={updateOrderStatus} saving={savingOrderId === order.id} />
+                  <OrderCard key={`${order.id}-${order.status}`} order={order} products={products} onUpdateStatus={updateOrderStatus} saving={savingOrderId === order.id} />
                 ))}
               </div>
             ) : !ordersError ? <p className="admin-empty">No customer orders yet. New orders will appear here.</p> : null}
@@ -913,7 +925,7 @@ function AdminPortal() {
             {filteredOrders.length ? (
               <div className="admin-order-list">
                 {filteredOrders.map((order) => (
-                  <OrderCard key={`${order.id}-${order.status}`} order={order} onUpdateStatus={updateOrderStatus} saving={savingOrderId === order.id} />
+                  <OrderCard key={`${order.id}-${order.status}`} order={order} products={products} onUpdateStatus={updateOrderStatus} saving={savingOrderId === order.id} />
                 ))}
               </div>
             ) : !ordersError ? (

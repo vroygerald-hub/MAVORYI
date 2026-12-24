@@ -460,6 +460,7 @@ function CheckoutPage({ cart, products, onOrderComplete }) {
       product_id: product.id,
       name: variant.name,
       color: item.color,
+      image: variant.image,
       quantity: Number(item.quantity),
       unit_price: product.price,
     }));
