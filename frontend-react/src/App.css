@@ -107,6 +107,7 @@ a { color: inherit; text-decoration: none; }
 .product-card-image { position: relative; aspect-ratio: 0.82; overflow: hidden; background: var(--surface-raised); }
 .image-slider { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--surface-raised); }
 .image-slider > img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.55s cubic-bezier(.2,.7,.2,1); }
+.image-slider.voyager-images > img { object-fit: contain; background-color: #fff; }
 .product-card-image > .image-slider { position: absolute; inset: 0; }
 .slider-arrow { position: absolute; z-index: 4; top: 50%; width: 34px; height: 38px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.35); background: rgba(23,22,20,.72); color: white; font-size: 1.5rem; line-height: 1; cursor: pointer; opacity: 0; transform: translateY(-50%); transition: opacity 0.2s ease, background 0.2s ease; }
 .slider-arrow:hover { background: rgba(23,22,20,.95); }
@@ -205,6 +206,8 @@ a { color: inherit; text-decoration: none; }
 .product-detail-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .75fr); gap: clamp(38px, 7vw, 96px); align-items: start; }
 .product-detail-image { position: sticky; top: 24px; min-height: 450px; aspect-ratio: 0.9; }
 .product-detail-image > img { width: 100%; height: 100%; min-height: 450px; object-fit: cover; }
+.product-detail-image.voyager-images { height: auto; min-height: 0; aspect-ratio: auto; }
+.product-detail-image.voyager-images > img { display: block; height: auto; min-height: 0; }
 .product-detail-copy { padding-top: 30px; }
 .product-detail-copy h1 { margin: 0 0 10px; font-family: Georgia, serif; font-size: clamp(2.6rem, 4vw, 4rem); font-weight: 400; }
 .detail-price { margin: 0 0 24px; font-size: 1.1rem; font-weight: 700; }

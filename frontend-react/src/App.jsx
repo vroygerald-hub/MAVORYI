@@ -221,7 +221,12 @@ function ProductCard({ product }) {
   return (
     <article className="product-card">
       <div className="product-card-image">
-        <ProductImageSlider src={image} alt={firstVariant.name} slides={productSlides} />
+        <ProductImageSlider
+          src={image}
+          alt={firstVariant.name}
+          slides={productSlides}
+          className={product.id === 'voyager' ? 'voyager-images' : ''}
+        />
         <a className="product-image-link" href={productUrl} aria-label={`View ${product.name} details`} />
         <span className="quick-view">VIEW DETAILS <span aria-hidden="true">↗</span></span>
       </div>
@@ -343,7 +348,7 @@ function ProductDetail({ product, onAddToCart }) {
           key={`${product.id}-${variant.color}`}
           src={image}
           alt={variant.name}
-          className="product-detail-image"
+          className={`product-detail-image${product.id === 'voyager' ? ' voyager-images' : ''}`}
           slides={detailSlides}
           showControls={product.id !== 'nimbus'}
         />
