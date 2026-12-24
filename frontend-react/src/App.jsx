@@ -1219,7 +1219,9 @@ function CustomerApp() {
       {page}
       <footer className="store-footer">
         <a href="#/">MAVORYI</a>
-        <a className="store-footer-featured luxury-button" href="#/collection">Back to featured products</a>
+        {!['product', 'about', 'contact'].includes(route.page) && (
+          <a className="store-footer-featured luxury-button" href="#/collection">Back to featured products</a>
+        )}
         <span>Designed in Accra. Made to move with you.</span>
         <span className="visitor-analytics-note">Daily visit counts use an anonymous browser ID and do not include your name, email, or IP address. For signed-in accounts, we record your last storefront activity for member account management.</span>
       </footer>
