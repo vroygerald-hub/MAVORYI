@@ -94,6 +94,8 @@ const getProductSlides = (product) => {
     ? product.slides
     : [product.image].filter(Boolean);
 
+  if (slideImages.length <= 1) return [];
+
   return slideImages.map((image, index) => ({
     src: normalizeImage(image),
     alt: `${product.name} view ${index + 1}`,

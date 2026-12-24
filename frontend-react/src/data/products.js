@@ -54,7 +54,6 @@ export const defaultProducts = [
     color: 'Charcoal Grey',
     material: 'Ballistic Nylon',
     price: null,
-    slides: ['voyager1.jpeg'],
   },
   {
     id: 'courier',
