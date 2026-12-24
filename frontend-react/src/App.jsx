@@ -8,6 +8,7 @@ const AdminPortal = lazy(() => import('./AdminPortal'));
 const CART_KEY = 'mavoryi-cart';
 const VISITOR_ID_STORAGE_KEY = 'mavoryi-daily-visitor';
 const UPCOMING_RETURN_KEY = 'mavoryi-upcoming-after-auth';
+const REMOVED_PRODUCT_ID = 'vortex-helmet';
 const WHATSAPP_NUMBER = '233549181995';
 const ADMIN_EMAIL = 'casadimavoryi@gmail.com';
 
@@ -77,6 +78,26 @@ const getVariants = (product) => {
   return product.variants.map((variant, index) =>
     index === 0 && product.image !== undefined ? { ...variant, image: product.image } : variant
   );
+};
+
+const getProductSlides = (product) => {
+  if (!product) return [];
+  if (product.id === 'nimbus') {
+    return getVariants(product).map((variant) => ({
+      src: normalizeImage(variant.image),
+      alt: `${variant.name}, ${variant.color}`,
+      label: variant.color,
+    }));
+  }
+
+  const slideImages = Array.isArray(product.slides) && product.slides.length
+    ? product.slides
+    : [product.image].filter(Boolean);
+
+  return slideImages.map((image, index) => ({
+    src: normalizeImage(image),
+    alt: `${product.name} view ${index + 1}`,
+  }));
 };
 
 function ProductImageSlider({ src, alt, className = '', slides, showControls = true }) {
@@ -178,17 +199,11 @@ function ProductCard({ product }) {
   const firstVariant = getVariants(product)[0];
   const image = normalizeImage(firstVariant.image);
   const productUrl = `#/product/${encodeURIComponent(product.id)}`;
-  const umbrellaSlides = product.id === 'nimbus'
-    ? getVariants(product).map((variant) => ({
-        src: normalizeImage(variant.image),
-        alt: `${variant.name}, ${variant.color}`,
-        label: variant.color,
-      }))
-    : undefined;
+  const productSlides = getProductSlides(product);
   return (
     <article className="product-card">
       <div className="product-card-image">
-        <ProductImageSlider src={image} alt={firstVariant.name} slides={umbrellaSlides} />
+        <ProductImageSlider src={image} alt={firstVariant.name} slides={productSlides} />
         <a className="product-image-link" href={productUrl} aria-label={`View ${product.name} details`} />
         <span className="quick-view">VIEW DETAILS <span aria-hidden="true">↗</span></span>
       </div>
@@ -285,6 +300,7 @@ function ProductDetail({ product, onAddToCart }) {
 
   const variant = variants.find((item) => item.color === color) || variants[0];
   const image = normalizeImage(variant.image);
+  const productSlides = getProductSlides(product);
   const addItem = () => {
     onAddToCart(product, variant.color);
     setAdded(true);
@@ -294,7 +310,13 @@ function ProductDetail({ product, onAddToCart }) {
   return (
     <main className="page-main">
       <section className="product-detail-layout">
-        <ProductImageSlider src={image} alt={variant.name} className="product-detail-image" showControls={product.id !== 'nimbus'} />
+        <ProductImageSlider
+          src={image}
+          alt={variant.name}
+          className="product-detail-image"
+          slides={product.id === 'nimbus' ? undefined : productSlides}
+          showControls={product.id !== 'nimbus'}
+        />
         <div className="product-detail-copy">
           <p className="eyebrow">{product.category}</p>
           <h1>{variant.name}</h1>
@@ -321,6 +343,9 @@ function ProductDetail({ product, onAddToCart }) {
           </a>
         </div>
       </section>
+      <div className="page-actions">
+        <a className="primary-button" href="#/collection">← Back to featured products</a>
+      </div>
     </main>
   );
 }
@@ -707,10 +732,13 @@ function AboutPage() {
       <h1 className="page-title">ABOUT MAVORYI</h1>
       <p className="page-lead">MAVORYI is a Ghanaian lifestyle brand. Creators of THE ROAMER, THE VOYAGER, THE NOMAD, THE HAULER, THE INFERNO HELMET and THE NIMBUS. Original packs, duffels, helmets and umbrellas designed in Accra. Also home to Casa di Mavoryi.</p>
       <div className="info-grid">
-        <section className="info-panel"><h2>Our approach</h2><p>We believe great product is earned. It's in the weight of the handle, the strength of the frame, the quiet confidence of something made right. We obsess over these details so you don't have to.</p></section>
-        <section className="info-panel"><h2>Our promise</h2><p>To stand behind every piece we put our name on. To deliver quality you can feel in hand, performance you can trust in rain, and design that stays with you over time.</p></section>
+        <section className="info-panel"><h2>Our mission</h2><p>To provide affordable, durable, and stylish essentials—bags, umbrellas, and helmets—that protect Ghanaians in their daily hustle.</p></section>
+        <section className="info-panel"><h2>Our vision</h2><p>To be Ghana’s most trusted everyday-carry brand, where everyone can carry safely, stay dry, and move in style.</p></section>
       </div>
       <section className="inside-panel"><img src={normalizeImage('img16.jpeg')} alt="Inside MAVORYI" /><div><p className="eyebrow">MADE IN ACCRA</p><h2>Inside MAVORYI</h2></div></section>
+      <div className="page-actions">
+        <a className="primary-button" href="#/collection">← Back to featured products</a>
+      </div>
     </main>
   );
 }
@@ -734,6 +762,9 @@ function ContactPage() {
           <a className="secondary-button" href={emailUrl}>Email us</a>
         </div>
       </form>
+      <div className="page-actions">
+        <a className="primary-button" href="#/collection">← Back to featured products</a>
+      </div>
     </main>
   );
 }
@@ -834,7 +865,7 @@ function UpcomingPage({ user, authLoading }) {
 }
 
 function CustomerApp() {
-  const [products, setProducts] = useState(() => loadProducts());
+  const [products, setProducts] = useState(() => loadProducts().filter((product) => product.id !== REMOVED_PRODUCT_ID));
   const [loading, setLoading] = useState(true);
   const [cart, setCart] = useState(readCart);
   const [route, setRoute] = useState(readRoute);
@@ -940,10 +971,10 @@ function CustomerApp() {
     let active = true;
     const loadCatalog = async () => {
       try {
-        const { data, error } = await supabase.from('products').select('id, name, category, image, color, material, description, price').eq('active', true).order('position', { ascending: true });
+        const { data, error } = await supabase.from('products').select('id, name, category, image, color, material, description, price').eq('active', true).neq('id', REMOVED_PRODUCT_ID).order('position', { ascending: true });
         if (error) throw error;
         if (active && Array.isArray(data) && data.length) {
-          const localById = Object.fromEntries(loadProducts().map((product) => [product.id, product]));
+          const localById = Object.fromEntries(loadProducts().filter((product) => product.id !== REMOVED_PRODUCT_ID).map((product) => [product.id, product]));
           const catalog = data.map((product) => ({ ...localById[product.id], ...product }));
           setProducts(catalog);
           saveProducts(catalog);

@@ -18,16 +18,22 @@ alter table public.products
 
 insert into public.products (id, name, category, image, color, material, price, position)
 values
-    ('nomad', 'THE NOMAD', 'Travel bag', 'bag1.jpeg', 'Black', 'Nylon Fabric', null, 10),
-    ('hauler', 'THE HAULER', 'Travel bag', 'bag2.jpeg', 'Black', 'Coated Fabric', null, 20),
-    ('inferno-helmet', 'INFERNO-HELMET', 'Helmet', 'helmet1.jpeg', 'Electric Blue and Black', 'ABS Shell / PC Visor', null, 30),
+    ('nomad', 'THE NOMAD', 'Travel bag', 'normad1.jpeg', 'Black', 'Nylon Fabric', null, 10),
+    ('hauler', 'THE HAULER', 'Travel bag', 'hauler1.jpeg', 'Black', 'Coated Fabric', null, 20),
+    ('inferno-helmet', 'INFERNO-HELMET', 'Helmet', 'helmet1.jpeg', 'Orange and Black', 'ABS Shell / PC Visor', null, 30),
     ('nimbus', 'NIMBUS', 'Umbrella', 'umb1.jpeg', 'Black', '8-Rib Full Fibre Frame', null, 40),
-    ('voyager', 'THE VOYAGER', 'Travel bag', 'bag3.jpeg', 'Charcoal Grey', 'Ballistic Nylon', null, 50),
-    ('courier', 'THE COURIER', 'Travel bag', 'bag4.jpeg', 'Olive Green', 'Waxed Canvas', null, 60),
-    ('vortex-helmet', 'VORTEX-HELMET', 'Helmet', 'helmet 2.jpeg', 'Matte Black', 'Carbon Fibre Shell / PC Visor', null, 70),
+    ('voyager', 'THE VOYAGER', 'Travel bag', 'voyager1.jpeg', 'Charcoal Grey', 'Ballistic Nylon', null, 50),
+    ('courier', 'THE COURIER', 'Travel bag', 'courier1.jpeg', 'Olive Green', 'Waxed Canvas', null, 60),
     ('stratus', 'STRATUS', 'Umbrella', 'umb2.jpeg', 'Navy Blue', '10-Rib Windproof Frame', null, 80),
     ('sentinel', 'THE SENTINEL', 'Gloves', null, 'Black', 'Full-Grain Leather', null, 90)
 on conflict (id) do nothing;
+
+update public.products set image = 'normad1.jpeg' where id = 'nomad';
+update public.products set image = 'hauler1.jpeg' where id = 'hauler';
+update public.products set image = 'helmet1.jpeg', color = 'Orange and Black' where id = 'inferno-helmet';
+update public.products set image = 'voyager1.jpeg' where id = 'voyager';
+update public.products set image = 'courier1.jpeg' where id = 'courier';
+update public.products set active = false where id = 'vortex-helmet';
 
 update public.products
 set active = false
