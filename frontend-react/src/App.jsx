@@ -298,10 +298,14 @@ function Storefront({ products, loading, user }) {
         ) : <p className="notice">No products in this category yet.</p>}
       </section>
       <section className="home-about">
-        <p className="eyebrow">DESIGNED IN ACCRA</p>
-        <h2>Everyday pieces.<br />Made with intention.</h2>
-        {user && <a className="primary-button" href="#/profile">Explore member benefits</a>}
-        <a className="secondary-button discover-button" href="#/about">Discover MAVORYI <span aria-hidden="true">→</span></a>
+        <div className="home-about-copy">
+          <p className="eyebrow">DESIGNED IN ACCRA</p>
+          <h2>Everyday pieces.<br />Made with intention.</h2>
+        </div>
+        <div className="home-about-actions">
+          {user && <a className="primary-button" href="#/profile">Explore member benefits</a>}
+          <a className="secondary-button discover-button" href="#/about">Discover MAVORYI <span aria-hidden="true">→</span></a>
+        </div>
       </section>
     </main>
   );
