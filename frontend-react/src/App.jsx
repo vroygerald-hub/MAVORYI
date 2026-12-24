@@ -63,12 +63,14 @@ const readRoute = () => {
 
 const getVariants = (product) => {
   if (product.id === 'nimbus') {
-    const umbrellaVariants = defaultProducts.find((item) => item.id === 'nimbus')?.variants || [];
-    return umbrellaVariants.map((variant) => (
-      variant.color === product.color && product.image !== undefined
-        ? { ...variant, image: product.image }
-        : variant
-    ));
+    const defaultVariants = defaultProducts.find((item) => item.id === 'nimbus')?.variants || [];
+    return Array.isArray(product.variants) && product.variants.length
+      ? product.variants
+      : defaultVariants.map((variant) => (
+          variant.color === product.color && product.image !== undefined
+            ? { ...variant, image: product.image }
+            : variant
+        ));
   }
 
   if (!product.variants?.length) {
@@ -978,7 +980,7 @@ function CustomerApp() {
     let active = true;
     const loadCatalog = async () => {
       try {
-        const { data, error } = await supabase.from('products').select('id, name, category, image, color, material, description, price').eq('active', true).neq('id', REMOVED_PRODUCT_ID).order('position', { ascending: true });
+        const { data, error } = await supabase.from('products').select('id, name, category, image, color, material, description, price, variants').eq('active', true).neq('id', REMOVED_PRODUCT_ID).order('position', { ascending: true });
         if (error) throw error;
         if (active && Array.isArray(data) && data.length) {
           const localById = Object.fromEntries(loadProducts().filter((product) => product.id !== REMOVED_PRODUCT_ID).map((product) => [product.id, product]));

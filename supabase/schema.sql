@@ -3,6 +3,7 @@ create table if not exists public.products (
     name text not null check (char_length(trim(name)) between 2 and 120),
     category text not null,
     image text,
+    variants jsonb,
     color text,
     material text,
     description text check (description is null or char_length(description) <= 1000),
@@ -15,6 +16,8 @@ create table if not exists public.products (
 
 alter table public.products
     add column if not exists description text check (description is null or char_length(description) <= 1000);
+alter table public.products
+    add column if not exists variants jsonb;
 
 insert into public.products (id, name, category, image, color, material, price, position)
 values
@@ -33,6 +36,9 @@ update public.products set image = 'hauler1.jpeg' where id = 'hauler';
 update public.products set image = 'helmet1.jpeg', color = 'Orange and Black' where id = 'inferno-helmet';
 update public.products set image = 'voyager1.jpeg' where id = 'voyager';
 update public.products set image = 'courier1.jpeg' where id = 'courier';
+update public.products
+set variants = '[{"name":"NIMBUS","color":"Blue","image":"umb3.jpeg"},{"name":"NIMBUS","color":"Red","image":"umb2.jpeg"},{"name":"NIMBUS","color":"Black","image":"umb1.jpeg"}]'::jsonb
+where id = 'nimbus' and variants is null;
 update public.products set active = false where id = 'vortex-helmet';
 
 update public.products
