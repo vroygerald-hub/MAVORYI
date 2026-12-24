@@ -90,9 +90,14 @@ const getProductSlides = (product) => {
     }));
   }
 
-  const slideImages = Array.isArray(product.slides) && product.slides.length
-    ? product.slides
-    : [product.image].filter(Boolean);
+  const defaultSlides = defaultProducts.find((item) => item.id === product.id)?.slides;
+  let slideImages = [product.image].filter(Boolean);
+  if (Array.isArray(product.slides) && product.slides.length) {
+    slideImages = product.slides;
+  }
+  if (defaultSlides?.length) {
+    slideImages = defaultSlides;
+  }
 
   if (slideImages.length <= 1) return [];
 
