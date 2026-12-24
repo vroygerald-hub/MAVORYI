@@ -78,6 +78,18 @@ create table if not exists public.upcoming_products (
     created_at timestamptz not null default now()
 );
 
+insert into public.upcoming_products (name, category, description, image, color)
+select 'AQUA', 'Helmet', 'An electric aqua-blue finish brings a fresh edge to this bold new MAVORYI helmet design.', 'aqua-helmet.jpeg', 'Aqua Blue and Black'
+where not exists (
+    select 1 from public.upcoming_products where lower(name) = 'aqua'
+);
+
+insert into public.upcoming_products (name, category, description, image, color)
+select 'TERRA', 'Helmet', 'A vivid terra-green finish brings a confident new look to this MAVORYI helmet design.', 'terra-helmet.jpeg', 'Terra Green and Black'
+where not exists (
+    select 1 from public.upcoming_products where lower(name) = 'terra'
+);
+
 alter table public.upcoming_products enable row level security;
 revoke all on public.upcoming_products from anon, authenticated;
 grant select, insert, update, delete on public.upcoming_products to authenticated;

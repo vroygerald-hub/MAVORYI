@@ -875,8 +875,11 @@ function UpcomingPage({ user, authLoading }) {
       {!loading && products.length > 0 && (
         <section className="lookbook-grid" aria-label="Upcoming products">
           {products.map((product) => (
-            <article className="lookbook-card" key={product.id}>
-              <div className="lookbook-image">
+            <article
+              className={`lookbook-card${product.category.toLowerCase() === 'helmet' ? ' lookbook-card-helmet' : ''}`}
+              key={product.id}
+            >
+              <div className={`lookbook-image${product.category.toLowerCase() === 'helmet' ? ' lookbook-image-helmet' : ''}`}>
                 {product.image
                   ? <img src={normalizeImage(product.image)} alt={product.name} loading="lazy" />
                   : <div className="image-placeholder">A first look is coming soon</div>}
