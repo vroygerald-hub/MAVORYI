@@ -165,6 +165,115 @@ function ProductImageSlider({ src, alt, className = '', slides, showControls = t
   );
 }
 
+function CustomerNotificationBell({ user }) {
+  const [notifications, setNotifications] = useState([]);
+  const [isOpen, setIsOpen] = useState(false);
+  const [error, setError] = useState('');
+  const unreadCount = notifications.filter((notification) => !notification.read_at).length;
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+
+    const loadNotifications = async () => {
+      try {
+        const { data, error: queryError } = await supabase
+          .from('customer_notifications')
+          .select('id, title, body, created_at, read_at')
+          .order('created_at', { ascending: false })
+          .limit(20);
+        if (queryError) throw queryError;
+        if (active) {
+          setNotifications(data || []);
+          setError('');
+        }
+      } catch (queryError) {
+        console.error('Could not load customer notifications.', queryError);
+        if (active) setError('Notifications are temporarily unavailable.');
+      }
+    };
+
+    loadNotifications();
+    const channel = supabase
+      .channel(`customer-notifications-${user.id}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'customer_notifications',
+        filter: `user_id=eq.${user.id}`,
+      }, loadNotifications)
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' && active) {
+          setError('Live notifications are unavailable. Reopen this panel to refresh.');
+        }
+      });
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
+
+  const markAsRead = async (notification) => {
+    if (notification.read_at) return;
+    const readAt = new Date().toISOString();
+    const { error: updateError } = await supabase
+      .from('customer_notifications')
+      .update({ read_at: readAt })
+      .eq('id', notification.id);
+    if (updateError) {
+      console.error('Could not mark customer notification as read.', updateError);
+      setError('Could not update this notification. Please try again.');
+      return;
+    }
+    setNotifications((current) => current.map((entry) => (
+      entry.id === notification.id ? { ...entry, read_at: readAt } : entry
+    )));
+  };
+
+  return (
+    <div className="notification-menu">
+      <button
+        type="button"
+        className="notification-toggle"
+        aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+        aria-expanded={isOpen}
+        aria-controls="customer-notifications"
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+          <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" />
+        </svg>
+        {unreadCount > 0 && <span className="notification-count" aria-live="polite">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+      </button>
+      {isOpen && (
+        <section className="notification-panel" id="customer-notifications" aria-label="Your notifications">
+          <div className="notification-panel-heading">
+            <h2>Notifications</h2>
+            <button type="button" onClick={() => setIsOpen(false)} aria-label="Close notifications">×</button>
+          </div>
+          {error && <p className="notification-error" role="alert">{error}</p>}
+          {!notifications.length && !error
+            ? <p className="notification-empty">You’re all caught up.</p>
+            : (
+              <ul>
+                {notifications.map((notification) => (
+                  <li className={notification.read_at ? 'notification-item' : 'notification-item unread'} key={notification.id}>
+                    <button type="button" onClick={() => markAsRead(notification)}>
+                      <strong>{notification.title}</strong>
+                      <span>{notification.body}</span>
+                      <small>{new Date(notification.created_at).toLocaleString()}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+      )}
+    </div>
+  );
+}
+
 function Header({ cartCount, theme, onToggleTheme, user, onLogout }) {
   return (
     <header className="store-header">
@@ -183,6 +292,7 @@ function Header({ cartCount, theme, onToggleTheme, user, onLogout }) {
               <span className="avatar-mini" aria-hidden="true">{user.name.trim().charAt(0).toUpperCase()}</span>
               <span className="user-badge-copy"><strong>{user.name}</strong><small>Logged in as {user.name}</small></span>
             </a>
+            <CustomerNotificationBell user={user} />
             <button type="button" className="logout-button" onClick={onLogout}>Log out</button>
           </div>
         ) : (
@@ -448,7 +558,7 @@ function CartPage({ cart, products, onChangeQuantity, onRemove }) {
   );
 }
 
-function CheckoutPage({ cart, products, onOrderComplete }) {
+function CheckoutPage({ cart, products, onOrderComplete, user }) {
   const [timing, setTiming] = useState('on-delivery');
   const [contactMethod, setContactMethod] = useState('whatsapp');
   const [deliveryCity, setDeliveryCity] = useState('');
@@ -586,9 +696,9 @@ function CheckoutPage({ cart, products, onOrderComplete }) {
             }
           }}>
             <h2>Delivery details</h2>
-            <label className="field-label">Name<input name="customer-name" autoComplete="name" required maxLength={120} /></label>
+            <label className="field-label">Name<input name="customer-name" autoComplete="name" defaultValue={user?.name || ''} required maxLength={120} /></label>
             <label className="field-label">Phone<input name="customer-phone" type="tel" autoComplete="tel" required maxLength={40} /></label>
-            <label className="field-label">Email<input name="customer-email" type="email" autoComplete="email" maxLength={254} required /></label>
+            <label className="field-label">Email<input name="customer-email" type="email" autoComplete="email" defaultValue={user?.email || ''} maxLength={254} required /></label>
             <label className="field-label">Delivery address<textarea name="delivery-address" autoComplete="street-address" required maxLength={500} /></label>
             <label className="field-label">City or area<input name="delivery-city" autoComplete="address-level2" value={deliveryCity} onChange={(event) => setDeliveryCity(event.target.value)} required maxLength={120} /></label>
             <fieldset className="payment-choice">
@@ -714,7 +824,7 @@ function SignupPage({ onSignup, message, busy }) {
   );
 }
 
-function ProfilePage({ user, loading, message, onUpdate, onLogout, busy }) {
+function ProfilePage({ user, loading, message, onUpdate, onLogout, onDeleteAccount, busy }) {
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
@@ -747,6 +857,7 @@ function ProfilePage({ user, loading, message, onUpdate, onLogout, busy }) {
         <div className="profile-actions">
           <button type="button" className="secondary-button" onClick={() => setIsEditing((editing) => !editing)}>{isEditing ? 'Cancel edit' : 'Edit Profile'}</button>
           <button type="button" className="secondary-button" onClick={onLogout} disabled={busy}>{busy ? 'Signing out…' : 'Logout'}</button>
+          <button type="button" className="danger-button" onClick={onDeleteAccount} disabled={busy}>{busy ? 'Please wait…' : 'Delete account'}</button>
         </div>
       </section>
       {isEditing && (
@@ -1139,7 +1250,7 @@ function CustomerApp() {
         password,
         options: {
           data: { name: normalizedName },
-          ...(returnToUpcoming ? { emailRedirectTo: `${window.location.origin}${window.location.pathname}#/upcoming` } : {}),
+          emailRedirectTo: new URL(window.location.pathname, window.location.origin).toString(),
         },
       });
       if (error) throw error;
@@ -1210,11 +1321,36 @@ function CustomerApp() {
     }
   };
 
+  const deleteAccount = async () => {
+    if (!window.confirm('Permanently delete your MAVORYI account? Your sign-in and profile will be removed, but existing order records will be retained. This cannot be undone.')) return;
+    setAuthBusy(true);
+    setAuthMessage('');
+    try {
+      const { error } = await supabase.rpc('delete_customer_account');
+      if (error) throw error;
+
+      const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+      setUser(null);
+      window.location.hash = '#/';
+      setAuthMessage(signOutError
+        ? 'Your account was deleted. Close this browser tab to clear the remaining local session.'
+        : 'Your account has been permanently deleted.');
+      if (signOutError) console.error('Could not clear the deleted customer’s local session.', signOutError);
+      return true;
+    } catch (error) {
+      console.error('Could not delete the customer account.', error);
+      setAuthMessage(error.message || 'Account deletion failed. Please try again.');
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const page = (() => {
     switch (route.page) {
       case 'product': return <ProductDetail key={product?.id || route.id} product={product} onAddToCart={addToCart} />;
       case 'cart': return <CartPage cart={cart} products={products} onChangeQuantity={changeQuantity} onRemove={removeFromCart} />;
-      case 'checkout': return <CheckoutPage cart={cart} products={products} onOrderComplete={() => setCart([])} />;
+      case 'checkout': return <CheckoutPage cart={cart} products={products} user={user} onOrderComplete={() => setCart([])} />;
       case 'about': return <AboutPage />;
       case 'contact': return <ContactPage />;
       case 'upcoming': return <UpcomingPage key={user?.id || 'guest'} user={user} authLoading={authLoading} />;
@@ -1222,7 +1358,7 @@ function CustomerApp() {
       case 'forgot-password': return <ForgotPasswordPage message={authMessage} busy={authBusy} onRequestReset={requestPasswordReset} />;
       case 'reset-password': return <ResetPasswordPage message={authMessage} busy={authBusy} onResetPassword={resetPassword} />;
       case 'signup': return <SignupPage message={authMessage} busy={authBusy} onSignup={signup} />;
-      case 'profile': return <ProfilePage key={user?.id || 'guest'} user={user} loading={authLoading} message={authMessage} busy={authBusy} onUpdate={updateProfile} onLogout={logout} />;
+      case 'profile': return <ProfilePage key={user?.id || 'guest'} user={user} loading={authLoading} message={authMessage} busy={authBusy} onUpdate={updateProfile} onLogout={logout} onDeleteAccount={deleteAccount} />;
       default: return <Storefront products={products} loading={loading} user={user} />;
     }
   })();

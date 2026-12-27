@@ -19,10 +19,10 @@ Never put the `service_role` key in Netlify variables exposed to the frontend or
 ## 3. Configure customer authentication
 
 1. In Supabase Authentication settings, enable the Email provider.
-2. Set the Site URL to the deployed Netlify site and add the production URL plus local Vite URLs (for example `http://127.0.0.1:5173/**`) to the allowed redirect URLs.
+2. Set the Site URL to the deployed Netlify site and add the production URL plus local Vite URLs (for example `http://127.0.0.1:5173/**`) to the allowed redirect URLs. Signup confirmation links explicitly return to the origin and path currently serving the storefront; keep every deployed and local storefront origin in the allowed redirect list.
 3. Choose whether email confirmation is required. With confirmation enabled, customers must confirm the signup email before logging in.
 
-The React sign-up form creates a Supabase Auth user and stores the email in Auth and the member name in user metadata. Supabase manages passwords securely; the website never stores or reveals a customer's password. The storefront and admin use separate Auth storage keys and local-only sign-out, so each page has an independent session. An admin may use the same email and password on both pages but must sign in separately on each. Existing sessions from the former shared storage key are not reused; sign in again on both pages after deploying this change. Login, logout, password recovery, and profile updates use Supabase Auth directly; the React account experience does not require the PHP API or the local PostgreSQL `users` table. The “Forgot your password?” link sends a recovery email and returns customers to the React app to choose a new password. Configure an SMTP provider in Supabase for dependable production email delivery.
+The React sign-up form creates a Supabase Auth user and stores the email in Auth and the member name in user metadata. Supabase manages passwords securely; the website never stores or reveals a customer's password. The storefront and admin use separate Auth storage keys and local-only sign-out, so each page has an independent session. An admin may use the same email and password on both pages but must sign in separately on each. Existing sessions from the former shared storage key are not reused; sign in again on both pages after deploying this change. Login, logout, password recovery, profile updates, and account deletion use Supabase Auth directly; account deletion calls the `delete_customer_account` database function to remove the authenticated account and member profile while retaining existing order records. The React account experience does not require the PHP API or the local PostgreSQL `users` table. The “Forgot your password?” link sends a recovery email and returns customers to the React app to choose a new password. Configure an SMTP provider in Supabase for dependable production email delivery.
 
 The latest `supabase/schema.sql` creates `public.customer_profiles`, backfills existing Auth accounts, and automatically mirrors new signups. While signed in with the storefront open, the app records a last-active timestamp every five minutes and when a hidden tab becomes visible. The admin **Customers** section refreshes every minute while open: “active” means a storefront activity timestamp within 30 minutes, “new” means an account created within 30 days, and older accounts are marked established. Previously existing customers have no historical activity timestamp; they appear inactive until they next use the storefront. Row-level security lets customers read only their own profile and lets admins read the directory.
 
@@ -55,7 +55,9 @@ The React storefront records one anonymous random browser ID per UTC day in `pub
 
 ## Live admin notifications
 
-The schema adds `public.orders` to the `supabase_realtime` publication. After running the updated schema, authenticated admins receive a live dashboard alert for new orders. If Realtime is unavailable, the dashboard still has a manual Refresh button.
+The schema adds `public.orders` and `public.customer_notifications` to the `supabase_realtime` publication. After running the updated schema, authenticated admins receive a live dashboard alert for new orders. If Realtime is unavailable, the dashboard still has a manual Refresh button.
+
+Customers who are signed in when placing an order have that order associated with their authenticated account. When an admin changes its status to **Confirmed**, the database creates a persistent storefront notification with the order's product names and reference. The customer can open the bell icon to read it; guest orders still receive the existing confirmation email but cannot show a private storefront notification.
 
 ## Admin email notifications
 
@@ -75,7 +77,7 @@ supabase functions deploy notify-order
 3. In Supabase Database Webhooks, create an HTTP `POST` webhook for `public.orders`, on `INSERT`, targeting `https://YOUR_PROJECT_REF.supabase.co/functions/v1/notify-order`.
 4. Create a second HTTP `POST` webhook for `public.orders`, on `UPDATE`, targeting the same function URL. The function sends the customer email only when status changes to `confirmed`.
 5. Add a custom request header named `x-order-webhook-secret` to both webhooks with the same `ORDER_WEBHOOK_SECRET` value set above.
-6. Submit a test order with an email address. Confirm the admin email arrives and the order appears in the admin page. Change its status to `Confirmed` and confirm the customer acknowledgment arrives. Check the Edge Function logs and Resend delivery activity.
+6. Submit a test order while signed in. Confirm the admin email arrives and the order appears in the admin page. Change its status to `Confirmed` and confirm the customer acknowledgment email and storefront notification arrive. Also test a guest order to confirm the existing email workflow still works. Check the Edge Function logs and Resend delivery activity.
 
 The dashboard alert is protected by the admin role and orders-table RLS. Before public launch, consider adding bot protection and rate limiting to public order submission to reduce spam.
 

@@ -120,6 +120,7 @@ create table if not exists public.orders (
     customer_name text not null check (char_length(trim(customer_name)) between 2 and 120),
     customer_phone text not null check (char_length(trim(customer_phone)) between 5 and 40),
     customer_email text check (customer_email is null or char_length(trim(customer_email)) <= 254),
+    user_id uuid default auth.uid() references auth.users (id) on delete set null,
     delivery_address text not null check (char_length(trim(delivery_address)) between 5 and 500),
     delivery_city text not null check (char_length(trim(delivery_city)) between 2 and 120),
     payment_timing text not null check (payment_timing in ('before_delivery', 'on_delivery')),
@@ -174,7 +175,8 @@ alter table public.orders
     add column if not exists payment_reference text,
     add column if not exists payment_contact_method text,
     add column if not exists payment_status text not null default 'unpaid',
-    add column if not exists paid_at timestamptz;
+    add column if not exists paid_at timestamptz,
+    add column if not exists user_id uuid default auth.uid() references auth.users (id) on delete set null;
 
 alter table public.orders
     drop constraint if exists orders_payment_method_check,
@@ -226,6 +228,8 @@ for insert
 to anon, authenticated
 with check (
     status = 'new'
+    and user_id is not distinct from auth.uid()
+    and (user_id is null or lower(customer_email) = lower(auth.jwt() ->> 'email'))
     and char_length(trim(customer_name)) between 2 and 120
     and char_length(trim(customer_phone)) between 5 and 40
     and customer_email is not null
@@ -263,6 +267,79 @@ with check (
     (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
     and status in ('new', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled')
 );
+
+create table if not exists public.customer_notifications (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users (id) on delete cascade,
+    order_id uuid not null references public.orders (id) on delete cascade,
+    title text not null,
+    body text not null,
+    created_at timestamptz not null default now(),
+    read_at timestamptz
+);
+
+create index if not exists customer_notifications_owner_created_idx
+on public.customer_notifications (user_id, created_at desc);
+
+alter table public.customer_notifications enable row level security;
+revoke all on public.customer_notifications from public, anon, authenticated;
+grant select on public.customer_notifications to authenticated;
+grant update (read_at) on public.customer_notifications to authenticated;
+
+drop policy if exists customer_notifications_owner_read on public.customer_notifications;
+create policy customer_notifications_owner_read
+on public.customer_notifications for select to authenticated
+using (user_id = auth.uid());
+
+drop policy if exists customer_notifications_owner_update on public.customer_notifications;
+create policy customer_notifications_owner_update
+on public.customer_notifications for update to authenticated
+using (user_id = auth.uid())
+with check (user_id = auth.uid());
+
+create or replace function public.notify_customer_order_confirmed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    product_names text;
+begin
+    if new.user_id is null then
+        return new;
+    end if;
+
+    select string_agg(
+        coalesce(line_item.value ->> 'name', line_item.value ->> 'product_id', 'product'),
+        ', '
+    )
+    into product_names
+    from jsonb_array_elements(new.items) as line_item(value);
+
+    insert into public.customer_notifications (user_id, order_id, title, body)
+    values (
+        new.user_id,
+        new.id,
+        'Your order is confirmed',
+        format(
+            'MAVORYI reviewed and confirmed your order for %s. Reference: %s.',
+            coalesce(product_names, 'your items'),
+            left(new.id::text, 8)
+        )
+    );
+    return new;
+end;
+$$;
+
+revoke all on function public.notify_customer_order_confirmed() from public, anon, authenticated;
+
+drop trigger if exists on_order_confirmed_notify_customer on public.orders;
+create trigger on_order_confirmed_notify_customer
+after update of status on public.orders
+for each row
+when (old.status is distinct from new.status and new.status = 'confirmed')
+execute function public.notify_customer_order_confirmed();
 
 create table if not exists public.customer_profiles (
     user_id uuid primary key references auth.users (id) on delete cascade,
@@ -355,6 +432,29 @@ $$;
 revoke all on function public.touch_customer_activity() from public, anon;
 grant execute on function public.touch_customer_activity() to authenticated;
 
+create or replace function public.delete_customer_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    customer_id uuid := auth.uid();
+begin
+    if customer_id is null then
+        raise exception 'Authentication is required to delete an account';
+    end if;
+
+    delete from auth.users where id = customer_id;
+    if not found then
+        raise exception 'Customer account not found';
+    end if;
+end;
+$$;
+
+revoke all on function public.delete_customer_account() from public, anon;
+grant execute on function public.delete_customer_account() to authenticated;
+
 create table if not exists public.site_visits (
     visitor_id uuid not null,
     visit_date date not null default (timezone('utc', now())::date),
@@ -401,6 +501,16 @@ begin
              and tablename = 'orders'
        ) then
         execute 'alter publication supabase_realtime add table public.orders';
+    end if;
+    if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+       and not exists (
+           select 1
+           from pg_publication_tables
+           where pubname = 'supabase_realtime'
+             and schemaname = 'public'
+             and tablename = 'customer_notifications'
+       ) then
+        execute 'alter publication supabase_realtime add table public.customer_notifications';
     end if;
 end;
 $$;
