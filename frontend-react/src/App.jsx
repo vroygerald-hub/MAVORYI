@@ -800,7 +800,7 @@ function ResetPasswordPage({ onResetPassword, message, busy }) {
   );
 }
 
-function SignupPage({ onSignup, message, busy }) {
+function SignupPage({ onSignup, onResendConfirmation, message, busy }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -818,6 +818,7 @@ function SignupPage({ onSignup, message, busy }) {
         <label className="field-label">Password<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
         <label className="field-label">Confirm password<input type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>
         <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
+        <button className="account-resend-button" type="button" onClick={() => onResendConfirmation({ email })} disabled={busy}>Didn’t get a confirmation email? Resend it</button>
         <p className="account-switch">Already have an account? <a href="#/login">Login</a></p>
       </form>
     </main>
@@ -1274,6 +1275,32 @@ function CustomerApp() {
     }
   };
 
+  const resendSignupConfirmation = async ({ email }) => {
+    setAuthBusy(true);
+    setAuthMessage('');
+    try {
+      const normalizedEmail = email.trim().toLowerCase();
+      if (!normalizedEmail) throw new Error('Enter the email address you used to sign up.');
+
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: normalizedEmail,
+        options: {
+          emailRedirectTo: new URL(window.location.pathname, window.location.origin).toString(),
+        },
+      });
+      if (error) throw error;
+      setAuthMessage('If this account still needs confirmation, a new email should arrive shortly. Check your inbox and spam folder.');
+      return true;
+    } catch (error) {
+      console.error('Could not resend the customer confirmation email.', error);
+      setAuthMessage(error.message || 'Could not resend the confirmation email. Please try again later.');
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const updateProfile = async ({ name, email }) => {
     setAuthBusy(true);
     setAuthMessage('');
@@ -1357,7 +1384,7 @@ function CustomerApp() {
       case 'login': return <LoginPage message={authMessage} busy={authBusy} onLogin={login} />;
       case 'forgot-password': return <ForgotPasswordPage message={authMessage} busy={authBusy} onRequestReset={requestPasswordReset} />;
       case 'reset-password': return <ResetPasswordPage message={authMessage} busy={authBusy} onResetPassword={resetPassword} />;
-      case 'signup': return <SignupPage message={authMessage} busy={authBusy} onSignup={signup} />;
+      case 'signup': return <SignupPage message={authMessage} busy={authBusy} onSignup={signup} onResendConfirmation={resendSignupConfirmation} />;
       case 'profile': return <ProfilePage key={user?.id || 'guest'} user={user} loading={authLoading} message={authMessage} busy={authBusy} onUpdate={updateProfile} onLogout={logout} onDeleteAccount={deleteAccount} />;
       default: return <Storefront products={products} loading={loading} user={user} />;
     }
